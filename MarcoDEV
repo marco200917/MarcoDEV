@@ -1,0 +1,144 @@
+-- Final Smooth Playtime Panel v4
+if getgenv().FinalPlaytimeLoaded then
+    warn("Playtime panel already running")
+    return
+end
+getgenv().FinalPlaytimeLoaded = true
+
+-- Services
+local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
+local UIS = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+
+-- Player
+local player = Players.LocalPlayer
+repeat task.wait() until player and player:FindFirstChild("PlayerGui")
+task.wait(0.5)
+local parentGui = gethui and gethui() or player.PlayerGui
+
+-- GUI
+local gui = Instance.new("ScreenGui")
+gui.Name = "FinalPlaytimePanel"
+gui.ResetOnSpawn = false
+gui.Parent = parentGui
+
+-- Frame
+local frame = Instance.new("Frame")
+frame.Size = UDim2.new(0, 300, 0, 100)
+frame.Position = UDim2.new(0, 50, 0, 50)
+frame.BackgroundColor3 = Color3.fromRGB(30,30,30)
+frame.Parent = gui
+Instance.new("UICorner", frame)
+local fullSize = frame.Size
+
+-- Title bar
+local bar = Instance.new("Frame", frame)
+bar.Size = UDim2.new(1,0,0,25)
+bar.BackgroundColor3 = Color3.fromRGB(45,45,45)
+Instance.new("UICorner", bar)
+
+-- Title
+local title = Instance.new("TextLabel", bar)
+title.Size = UDim2.new(1,0,1,0)
+title.BackgroundTransparency = 1
+title.Text = "Playtime"
+title.TextColor3 = Color3.new(1,1,1)
+title.TextScaled = true
+
+-- Minimize button
+local minimize = Instance.new("TextButton", bar)
+minimize.Size = UDim2.new(0,25,0,20)
+minimize.Position = UDim2.new(1,-60,0,2)
+minimize.Text = "-"
+minimize.BackgroundColor3 = Color3.fromRGB(70,70,70)
+
+-- Reset button
+local reset = Instance.new("TextButton", bar)
+reset.Size = UDim2.new(0,25,0,20)
+reset.Position = UDim2.new(1,-30,0,2)
+reset.Text = "R"
+reset.BackgroundColor3 = Color3.fromRGB(120,70,70)
+
+-- Playtime label
+local playtimeLabel = Instance.new("TextLabel", frame)
+playtimeLabel.Size = UDim2.new(1,0,0,50)
+playtimeLabel.Position = UDim2.new(0,0,0.35,0)
+playtimeLabel.BackgroundTransparency = 1
+playtimeLabel.TextColor3 = Color3.fromRGB(150,255,150)
+playtimeLabel.TextScaled = true
+playtimeLabel.Text = "00:00:00:00" -- DD:HH:MM:SS
+
+-- Timer variables
+local startTime = os.clock()
+local displayTime = 0
+local alpha = 0.15 -- smoothness
+
+-- Format time: DD:HH:MM:SS
+local function formatTime(t)
+    local days = math.floor(t / 86400)
+    local hours = math.floor((t % 86400) / 3600)
+    local minutes = math.floor((t % 3600) / 60)
+    local seconds = math.floor(t % 60)
+    return string.format("%02d:%02d:%02d:%02d", days, hours, minutes, seconds)
+end
+
+-- Update timer smoothly
+RunService.RenderStepped:Connect(function()
+    local realTime = os.clock() - startTime
+    displayTime = displayTime + (realTime - displayTime) * alpha
+    playtimeLabel.Text = formatTime(displayTime)
+end)
+
+-- Minimize toggle
+local minimized = false
+minimize.MouseButton1Click:Connect(function()
+    minimized = not minimized
+    local tweenInfo = TweenInfo.new(0.25, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
+    if minimized then
+        TweenService:Create(frame, tweenInfo, {Size=UDim2.new(0,300,0,25)}):Play()
+        playtimeLabel.Visible = false
+    else
+        TweenService:Create(frame, tweenInfo, {Size=fullSize}):Play()
+        playtimeLabel.Visible = true
+    end
+end)
+
+-- Reset button
+reset.MouseButton1Click:Connect(function()
+    startTime = os.clock()
+    displayTime = 0
+end)
+
+-- Smooth dragging
+local dragging = false
+local dragStart, startPos
+
+bar.InputBegan:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = true
+        dragStart = input.Position
+        startPos = frame.Position
+    end
+end)
+
+bar.InputEnded:Connect(function(input)
+    if input.UserInputType == Enum.UserInputType.MouseButton1 then
+        dragging = false
+    end
+end)
+
+UIS.InputChanged:Connect(function(input)
+    if dragging and input.UserInputType == Enum.UserInputType.MouseMovement then
+        local delta = input.Position - dragStart
+        local targetPos = UDim2.new(
+            startPos.X.Scale,
+            startPos.X.Offset + delta.X,
+            startPos.Y.Scale,
+            startPos.Y.Offset + delta.Y
+        )
+        TweenService:Create(frame, TweenInfo.new(0.1, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), {Position = targetPos}):Play()
+    end
+end)
+
+print("Final Smooth Playtime Panel v4 loaded")
